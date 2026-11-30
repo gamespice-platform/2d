@@ -1,0 +1,23 @@
+# Runtime scripts checked by gs-ci scripts/check-gd-perf.py (tools/gd_perf_lint.py).
+# One fnmatch glob per line over tracked paths. Baseline: ci/efficiency/gd-perf.tsv (shrink only).
+addons/gs_2d/core/gs_2d_admin_modifiers.gd
+addons/gs_2d/core/gs_2d_command.gd
+addons/gs_2d/core/gs_2d_mass_rules.gd
+addons/gs_2d/core/gs_2d_state.gd
+addons/gs_2d/core/gs_2d_tunables.gd
+addons/gs_2d/gs_2d_config.gd
+addons/gs_2d/gs_2d_plugin.gd
+addons/gs_2d/motion/gs_2d_body.gd
+addons/gs_2d/motion/gs_2d_body_flat.gd
+addons/gs_2d/motion/gs_2d_body_physics.gd
+addons/gs_2d/motion/gs_2d_motor.gd
+addons/gs_2d/net/gs_2d_net_sync.gd
+addons/gs_2d/nodes/gs_2d_camera_rig.gd
+addons/gs_2d/nodes/gs_2d_controller.gd
+addons/gs_2d/nodes/gs_2d_sampler.gd
+addons/gs_2d/world/gs_2d_arena.gd
+addons/gs_2d/world/gs_2d_grid.gd
+addons/gs_2d/world/gs_2d_scatter.gd
+
+# Run once or per event (specs, validation, parsing, serialization), not per frame:
+cold+: ^(from_.*|to_.*|describe.*|specs|cvar_specs|set_cvar|follow_cvars|validate.*|parse_.*|_parse_.*|serialize.*|deserialize.*|save.*|_save.*|open.*|close.*|start.*|stop.*|connect.*|disconnect.*)$
