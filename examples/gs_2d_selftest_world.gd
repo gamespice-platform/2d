@@ -196,6 +196,20 @@ func _scatter_taking(scatter: GS2DScatter) -> void:
 		"a field populates a grid"
 	)
 
+	# The sorted-index cache follows every change to the live set.
+	var listed := scatter.alive_indices()
+	var expect: Array[int] = []
+	for index in range(scatter._next_index):
+		if scatter.is_alive(index):
+			expect.append(index)
+	_check(listed == expect, "alive_indices is the sorted live set", str(listed.size()))
+	listed.clear()
+	_check(scatter.alive_indices().size() == scatter.alive_count(), "and a caller's copy cannot corrupt the cache")
+	scatter.take(expect[0])
+	_check(scatter.alive_indices_view().size() == expect.size() - 1, "a take refreshes it")
+	scatter.refill()
+	_check(scatter.alive_indices_view().size() == scatter.alive_count(), "and so does a refill")
+
 
 # --- Arena -----------------------------------------------------------------
 

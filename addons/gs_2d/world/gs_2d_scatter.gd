@@ -41,6 +41,12 @@ var margin: float = 8.0
 ## index -> true for slots that are currently filled.
 var _alive: Dictionary = {}
 
+## The live indices in ascending order, rebuilt only after a slot is taken, adopted, refilled
+## or cleared. A frame-rate reader (a minimap, a draw pass) would otherwise rebuild and sort
+## the whole key list every call. Never handed out mutable: see [method alive_indices].
+var _sorted: Array[int] = []
+var _sorted_dirty: bool = true
+
 ## The next index to hand out. Never reused, so a respawned pellet is a new position
 ## rather than the one that was just eaten — which would put food back where a player
 ## is standing.
@@ -87,12 +93,22 @@ func alive_count() -> int:
 	return _alive.size()
 
 
+## The live indices, ascending. Cached until the live set changes, so it is cheap to call every
+## frame; the returned array is a copy, so a caller may keep or change it. A caller that only
+## reads should use [method alive_indices_view].
 func alive_indices() -> Array[int]:
-	var out: Array[int] = []
-	for key in _alive.keys():
-		out.append(int(key))
-	out.sort()
-	return out
+	return alive_indices_view().duplicate()
+
+
+## The same list without the copy. Valid until the next change to the live set; do not modify it.
+func alive_indices_view() -> Array[int]:
+	if _sorted_dirty:
+		_sorted.clear()
+		for key: int in _alive:
+			_sorted.append(key)
+		_sorted.sort()
+		_sorted_dirty = false
+	return _sorted
 
 
 func is_alive(index: int) -> bool:
@@ -109,6 +125,7 @@ func take(index: int) -> bool:
 		return false
 
 	_alive.erase(index)
+	_sorted_dirty = true
 	_taken += 1
 	return true
 
@@ -131,6 +148,7 @@ func refill() -> Array[int]:
 		var index := _next_index
 		_next_index += 1
 		_alive[index] = true
+		_sorted_dirty = true
 		_placed += 1
 		out.append(index)
 
@@ -154,6 +172,7 @@ func adopt(index: int) -> bool:
 		return false
 
 	_alive[index] = true
+	_sorted_dirty = true
 	_placed += 1
 	_next_index = maxi(_next_index, index + 1)
 	return true
@@ -167,6 +186,7 @@ func fill() -> Array[int]:
 		var index := _next_index
 		_next_index += 1
 		_alive[index] = true
+		_sorted_dirty = true
 		_placed += 1
 		out.append(index)
 
@@ -175,6 +195,7 @@ func fill() -> Array[int]:
 
 func clear() -> void:
 	_alive.clear()
+	_sorted_dirty = true
 	_taken = 0
 	_placed = 0
 
@@ -200,7 +221,7 @@ func reseed(new_seed: int) -> void:
 ## players can share one grid without colliding — a game usually gives players low ids
 ## and pellets a large base.
 func populate(grid: GS2DGrid, id_base: int, radius: float) -> void:
-	for index in alive_indices():
+	for index in alive_indices_view():
 		grid.place(id_base + index, position_of(index), radius)
 
 
