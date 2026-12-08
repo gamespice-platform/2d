@@ -6,10 +6,23 @@ This is a GameSpice addon, MIT licensed and built with Claude Code. Its headless
 
 It gives you three movement feels (top-down, thrust, and mass-based blob), a spatial hash for fast neighbour queries, seeded pellet fields, and `Vector2` replication specs. [game-hungario](https://github.com/zees-games/game-hungario) is built on it.
 
-## Install
+## Install / Getting started
 
 1. Copy `addons/gs_2d/`, `addons/gs_core/` and `addons/gs_camera/` into your project.
 2. Enable all three in *Project > Project Settings > Plugins*.
+
+```bash
+git clone https://github.com/gamespice-platform/2d
+cp -r 2d/addons/gs_2d your-project/addons/   # then enable the plugin
+```
+
+## What it does
+
+| Topic | What it does |
+| --- | --- |
+| How it works | The simulation is a pure function of a `GS2DCommand`: no device, no clock, no node, no randomness. |
+| Mass rules | `GS2DMassRules` keeps the three blob relationships in one place so they agree. |
+| Collision backends | `GS2DBodyFlat` is the one to use in production. |
 
 ## Use
 
@@ -97,6 +110,11 @@ The only game that vendors it, because it is the one seen from above.
 - [Hungario](https://zeesgames.com/hungario) - movement, the spatial grid and the pellet fields
 
 The whole collection is at [zeesgames.com](https://zeesgames.com).
+
+## Documentation
+
+- [`docs/design.md`](docs/design.md): Design.
+- [`docs/history.md`](docs/history.md): History.
 
 ## Status
 
