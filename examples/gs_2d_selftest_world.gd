@@ -69,6 +69,74 @@ func _test_grid() -> void:
 	_done()
 
 
+## Replaces a position the queries read, so it must keep the script grid.
+class ShiftedGrid:
+	extends GS2DGrid
+
+	func position_of(id: int) -> Vector2:
+		return super(id) + Vector2(1000.0, 0.0)
+
+
+## Adds to a move and calls super, so it runs whichever side holds the state.
+class CountingGrid:
+	extends GS2DGrid
+
+	var placed := 0
+
+	func place(id: int, position: Vector2, radius: float = 0.0) -> void:
+		placed += 1
+		super(id, position, radius)
+
+
+## The native grid against the script's, and a subclass's overrides. Without the library both
+## sides are the script, and the checks still hold.
+func _test_grid_native() -> void:
+	_section("grid: native and overridden")
+
+	var on := CountingGrid.new(100.0)
+	GS2DGrid.use_native = false
+	var off := GS2DGrid.new(100.0)
+	GS2DGrid.use_native = true
+	_check(off.kernel() == null, "use_native off keeps the script grid")
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 71
+	var differ := ""
+	for step in range(600):
+		var id := rng.randi_range(1, 90)
+		if rng.randf() < 0.2:
+			on.remove(id)
+			off.remove(id)
+		else:
+			var at := Vector2(rng.randf_range(-600.0, 600.0), rng.randf_range(-600.0, 600.0))
+			var wide := rng.randf_range(0.0, 60.0)
+			on.place(id, at, wide)
+			off.place(id, at, wide)
+		if step % 200 == 199:
+			on.recompute_bounds()
+			off.recompute_bounds()
+		var centre := Vector2(rng.randf_range(-600.0, 600.0), rng.randf_range(-600.0, 600.0))
+		var reach := rng.randf_range(0.0, 300.0)
+		if (
+			on.query_circle(centre, reach, id) != off.query_circle(centre, reach, id)
+			or on.query_overlapping(centre, reach, id) != off.query_overlapping(centre, reach, id)
+			or on.query_rect(Rect2(centre, Vector2(reach, reach))) != off.query_rect(Rect2(centre, Vector2(reach, reach)))
+			or on.ids() != off.ids()
+		):
+			differ = "step %d" % step
+			break
+	_check(differ == "", "native and script answer the same ids in the same order", differ)
+	_check(on.placed > 0, "an overridden place still runs", str(on.placed))
+
+	var shifted := ShiftedGrid.new(100.0)
+	shifted.place(1, Vector2.ZERO, 1.0)
+	_check(
+		shifted.kernel() == null and shifted.query_circle(Vector2.ZERO, 50.0).is_empty(),
+		"a replaced position_of is what the queries read"
+	)
+	_done()
+
+
 func _test_grid_overlap() -> void:
 	_section("grid: overlap")
 

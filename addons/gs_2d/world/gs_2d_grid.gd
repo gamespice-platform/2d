@@ -14,10 +14,30 @@ extends RefCounted
 ##
 ## Ids are integers a game assigns. The grid never holds an object, so an entity that
 ## is freed without being removed is a stale id rather than a dangling reference.
+##
+## With GameSpice Sim present the whole state lives in its `GSSimGrid2D` and the private
+## dictionaries below stay empty: read a grid through its methods. Extending it, and what
+## keeps a subclass on the script: docs/design.md.
+
+## Whether grids made from now on keep their state in gs-sim where the library has it.
+static var use_native := true
+
+const NATIVE_CLASS := &"GSSimGrid2D"
+## What the queries call on themselves. A subclass replacing one keeps the script grid, logged once.
+const HOOKS: PackedStringArray = [
+	"_key_of", "_key_from_cell", "_remove_from_cell", "position_of", "radius_of", "query_rect"
+]
 
 ## Cell size in world units. Set it to roughly the largest query radius: too small and
 ## a query walks many cells, too large and each cell holds everything.
-var cell_size: float = 128.0
+var cell_size: float = 128.0:
+	set(value):
+		cell_size = value
+		if _kernel != null:
+			_kernel.set_cell_size(value)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+
+## gs-sim's grid when it holds the state, else null. See [method kernel].
+var _kernel: Object = null
 
 ## cell key -> Array[int] of ids.
 var _cells: Dictionary = {}
@@ -42,6 +62,26 @@ var _largest_radius: float = 0.0
 
 func _init(p_cell_size: float = 128.0) -> void:
 	cell_size = maxf(1.0, p_cell_size)
+	_kernel = _make_kernel()
+
+
+## The `GSSimGrid2D` that is this grid's state, or null where the script holds it. A game may
+## ask it for more than the methods here do, but moves ids only through this class.
+func kernel() -> Object:
+	return _kernel
+
+
+func _make_kernel() -> Object:
+	if not use_native or not ClassDB.class_exists(NATIVE_CLASS):
+		return null
+	if not ClassDB.class_has_method(NATIVE_CLASS, &"place_sized"):
+		return null
+	if GSNativeHooks.overridden(self, GS2DGrid, HOOKS, "GS2DGrid"):
+		return null
+	var made: Object = ClassDB.instantiate(NATIVE_CLASS)
+	if made != null:
+		made.set_cell_size(cell_size)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	return made
 
 
 ## Adds or moves an entity.
@@ -50,6 +90,10 @@ func _init(p_cell_size: float = 128.0) -> void:
 ## it wrong for the entity that was removed and re-added on the same tick, and the
 ## symptom is an entity in two cells at once.
 func place(id: int, position: Vector2, radius: float = 0.0) -> void:
+	if _kernel != null:
+		_kernel.place_sized(id, position, radius)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+		return
+
 	var key := _key_of(position)
 	var previous: Variant = _homes.get(id)
 
@@ -73,6 +117,10 @@ func place(id: int, position: Vector2, radius: float = 0.0) -> void:
 
 
 func remove(id: int) -> void:
+	if _kernel != null:
+		_kernel.remove(id)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+		return
+
 	var home: Variant = _homes.get(id)
 
 	if home != null:
@@ -84,26 +132,40 @@ func remove(id: int) -> void:
 
 
 func has(id: int) -> bool:
+	if _kernel != null:
+		return _kernel.has(id)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	return _homes.has(id)
 
 
 func position_of(id: int) -> Vector2:
+	if _kernel != null:
+		return _kernel.position_of(id)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	return _positions.get(id, Vector2.ZERO)
 
 
 func radius_of(id: int) -> float:
+	if _kernel != null:
+		return _kernel.radius_of(id)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	return float(_radii.get(id, 0.0))
 
 
 func size() -> int:
+	if _kernel != null:
+		return _kernel.size()  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	return _homes.size()
 
 
 func cell_count() -> int:
+	if _kernel != null:
+		return _kernel.cell_count()  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	return _cells.size()
 
 
 func clear() -> void:
+	if _kernel != null:
+		_kernel.clear()  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+		return
+
 	_cells.clear()
 	_homes.clear()
 	_positions.clear()
@@ -153,6 +215,8 @@ func query_circle(
 	radius: float,
 	exclude: int = 0
 ) -> Array[int]:
+	if _kernel != null:
+		return _kernel.ids_in_circle(centre, radius, exclude)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	var out: Array[int] = []
 	var limit := radius * radius
 
@@ -168,6 +232,8 @@ func query_circle(
 ## The rectangle version is what interest management wants: a client sees a screen, and
 ## a screen is a rectangle.
 func query_rect(rect: Rect2, exclude: int = 0) -> Array[int]:
+	if _kernel != null:
+		return _kernel.ids_in_rect(rect, exclude)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	var out: Array[int] = []
 
 	var min_x := int(floor(rect.position.x / cell_size))
@@ -204,6 +270,8 @@ func query_overlapping(
 	radius: float,
 	exclude: int = 0
 ) -> Array[int]:
+	if _kernel != null:
+		return _kernel.ids_overlapping(centre, radius, exclude)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	var out: Array[int] = []
 	var reach := radius + _largest_radius
 
@@ -217,12 +285,18 @@ func query_overlapping(
 
 ## Recomputes the largest radius. See [member _largest_radius].
 func recompute_bounds() -> void:
+	if _kernel != null:
+		_kernel.recompute_bounds()  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+		return
+
 	_largest_radius = 0.0
 	for id in _radii.keys():
 		_largest_radius = maxf(_largest_radius, float(_radii[id]))
 
 
 func ids() -> Array[int]:
+	if _kernel != null:
+		return _kernel.ids()  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	var out: Array[int] = []
 	for key in _homes.keys():
 		out.append(int(key))
@@ -232,13 +306,18 @@ func ids() -> Array[int]:
 
 func describe() -> Dictionary:
 	var largest := 0
+	var widest := _largest_radius
+	if _kernel != null:
+		largest = _kernel.largest_cell()  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+		widest = _kernel.largest_radius()  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	for key in _cells.keys():
 		largest = maxi(largest, (_cells[key] as Array).size())
 
 	return {
-		"entities": _homes.size(),
-		"cells": _cells.size(),
+		"entities": size(),
+		"cells": cell_count(),
 		"cell_size": cell_size,
 		"largest_cell": largest,
-		"largest_radius": _largest_radius,
+		"largest_radius": widest,
+		"native": _kernel != null,
 	}

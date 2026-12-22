@@ -56,6 +56,15 @@ Two thousand pellets and forty players is 80,000 pair tests a tick done naively.
 - **Empty cells are erased.** Otherwise a world an entity has crossed once holds a cell for every square it has ever been in.
 - **`query_overlapping` is not `query_circle`.** The first tests circle-against-circle and widens its search by the largest radius in the grid; the second tests centres. A blob big enough to contain another blob's centre and one merely touching it are different questions, and eating needs the first. `_largest_radius` only ever rises on `place()` (lowering it per removal would be a walk of every entity), so `recompute_bounds()` exists and is optional. A slightly wide query is correct; a narrow one misses an overlap.
 
+### Native, and extending it
+
+With GameSpice Sim installed the whole grid (cells, positions, radii) lives in its `GSSimGrid2D`, and each query is one call that returns the same ids in the same order as the script. Without the library, or with `GS2DGrid.use_native = false` before the grid is made, the script below it runs. `describe().native` says which.
+
+- **Extend `place`, `remove`, `clear`, `query_circle`, `query_overlapping` or `recompute_bounds`** and call `super`: they are called from script either way, so an override always runs.
+- **Replacing `_key_of`, `_key_from_cell`, `_remove_from_cell`, `position_of`, `radius_of` or `query_rect`** changes what the queries do inside, so that subclass keeps the script grid and the log says so once.
+- **`kernel()`** is the native grid, or null. A game may ask it for more (Hungario sets a worth per id and asks for a bot's forage), but ids move only through `GS2DGrid`.
+- `_cells`, `_homes`, `_positions` and `_radii` are empty while the native grid holds the state. Read through `ids()`, `position_of()` and `radius_of()`.
+
 ## Interest scales with size
 
 `GS2DArena.interest_scales_with_size` is on by default and is not a nicety: a blob wide enough to fill the screen cannot see anything it might eat without it. It scales linearly in **radius**, not mass, because radius is what fills the screen.

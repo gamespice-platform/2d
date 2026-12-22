@@ -7,6 +7,7 @@
 # Consumers copy both addons into their own project.
 /addons/gs_core
 /addons/gs_camera
+/addons/gs_sim
 
 # Exports
 build/
