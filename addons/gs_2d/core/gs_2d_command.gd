@@ -143,6 +143,21 @@ func read(reader: Variant, max_reach: float = 1000.0) -> void:
 	buttons = reader.read_uint(BUTTON_BITS)
 
 
+## [method read] as [code]GSNetReader.Field[/code] rows (kind, bits, min, max), then [param after], the game's own: what a command that begins with
+## this one returns from [code]_wire_layout[/code], so gs-sim reads it. [param max_reach] is the one [method write] is given.
+static func wire_layout(max_reach: float = 1000.0, after := PackedFloat64Array()) -> PackedFloat64Array:
+	var rows: PackedFloat64Array = [15, 9, -1, 1, 15, 10, -1, 1, 4, 10, 0, max_reach, 0, BUTTON_BITS, 0, 0]  # perf-lint: allow all once per command script, then cached
+	rows.append_array(after)
+	return rows
+
+
+## The property each row of [method wire_layout] sets on a command that keeps this one in [param member], then [param after].
+static func wire_names(member: String, after := PackedStringArray()) -> PackedStringArray:
+	var names: PackedStringArray = [member + ":move", member + ":aim", member + ":reach", member + ":buttons"]  # perf-lint: allow all once per command script, then cached
+	names.append_array(after)
+	return names
+
+
 static func estimated_bits() -> int:
 	return 9 * 2 + 10 * 2 + 10 + BUTTON_BITS
 

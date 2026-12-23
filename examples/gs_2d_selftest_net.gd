@@ -134,6 +134,38 @@ func _test_net_sync() -> void:
 ## the bits does not, or the first check proves nothing.
 
 
+## Keeps the rows a command writes, as GSNetReader.Field numbers them.
+class RowWire extends RefCounted:
+	var rows := PackedFloat64Array()
+
+	func write_vector2_range(_value: Vector2, lo: float, hi: float, bits: int) -> void:
+		rows.append_array(PackedFloat64Array([15, bits, lo, hi]))
+
+	func write_float_range(_value: float, lo: float, hi: float, bits: int) -> void:
+		rows.append_array(PackedFloat64Array([4, bits, lo, hi]))
+
+	func write_uint(_value: int, bits: int) -> void:
+		rows.append_array(PackedFloat64Array([0, bits, 0, 0]))
+
+
+func _test_command_wire() -> void:
+	_section("command wire layout")
+	var sent := RowWire.new()
+	GS2DCommand.new().write(sent, 1200.0)
+	var rows := GS2DCommand.wire_layout(1200.0, PackedFloat64Array([1, 0, 0, 0]))
+	_check(
+		rows == sent.rows + PackedFloat64Array([1, 0, 0, 0]),
+		"wire_layout is what write sends, then the game's rows"
+	)
+	var names := GS2DCommand.wire_names("command", PackedStringArray(["extra"]))
+	_check(
+		names == PackedStringArray(["command:move", "command:aim", "command:reach", "command:buttons", "extra"])
+		and names.size() * 4 == rows.size(),
+		"and wire_names has a property for each"
+	)
+	_done()
+
+
 func _test_command_neutralise() -> void:
 	_section("command neutralise")
 	var command := GS2DCommand.new()
