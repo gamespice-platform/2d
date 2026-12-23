@@ -1,7 +1,7 @@
 extends "res://examples/gs_2d_selftest_net.gd"
 
 ## Self-test layer: gs-sim's motor against the script's, and the subclasses that keep the script.
-## Without the library both sides are the script, and every check still holds.
+## Without the library both sides are the script, so the counts below fail anywhere but on CI.
 
 
 class SlowMotor:
@@ -32,6 +32,29 @@ class EagerCommand:
 
 	func is_pressed(button: int) -> bool:
 		return button == BUTTON_BOOST or super(button)
+
+
+## Only a build server may run without the library, and never when GS_SIM_REQUIRE_NATIVE=1 or --require-native asks.
+func _waived(native_class: StringName) -> bool:
+	if OS.get_environment("GS_SIM_REQUIRE_NATIVE") == "1" or "--require-native" in OS.get_cmdline_user_args():
+		return false
+	return OS.has_environment("CI") and not ClassDB.class_exists(native_class)
+
+
+## How many of a plain crowd the library itself moved in [param mode], with and without a body: 12 of 12.
+func _library_moved(rng: RandomNumberGenerator, mode: int) -> int:
+	var moved := 0
+	for body: GS2DBody in [null, _pillars()]:
+		var motor := _native_motor(_random_tunables(rng, mode), body)
+		if motor._kernel == null or not motor._is_plain():
+			continue
+		var states: Array[GS2DState] = []
+		var commands: Array[GS2DCommand] = []
+		for index in range(6):
+			states.append(_random_state(rng))
+			commands.append(_random_command(rng))
+		moved += int(motor._kernel.simulate_all(states, commands, motor.tunables, body, STEP, 1))
+	return moved
 
 
 func _script_motor(tunables: GS2DTunables, body: GS2DBody) -> GS2DMotor:
@@ -140,6 +163,8 @@ func _test_motor_native() -> void:
 			if differ != "":
 				break
 		_check(differ == "", "mode %d lands on the script's bits" % mode, differ)
+		var moved := _library_moved(rng, mode)
+		_check(_waived(GS2DMotor.NATIVE_CLASS) or moved == 12, "and gs-sim moved every body of it", "%d of 12" % moved)
 
 	var fast := GS2DTunables.topdown()
 	var plain := _travel(_native_motor(fast, null), _move_command(Vector2.RIGHT))
