@@ -15,16 +15,99 @@ extends RefCounted
 # No log channel: a pure function of state, command and delta, run every tick on every
 # peer. It has nothing to fail against, and a line from it would be a line per tick.
 
+## Whether motors made from now on run in gs-sim where the library has it. See docs/design.md.
+static var use_native := true
+
+const NATIVE_CLASS := &"GSSimMotor2D"
+## What the twin replaces, per class. A subclass replacing one keeps the script, logged once.
+const HOOKS: PackedStringArray = [
+	"simulate", "wish_vector", "_apply_mass", "_speed_limit", "_simulate_topdown", "_simulate_thrust",
+	"_simulate_blob", "_apply_friction", "_integrate", "_apply_facing"
+]
+const BODY_HOOKS: PackedStringArray = [
+	"move", "move_through", "reflect", "_clamp_to_bounds", "_bounds_normal"
+]
+const RULES_HOOKS: PackedStringArray = ["radius_for", "speed_scale", "decay"]
+const TUNABLES_HOOKS: PackedStringArray = ["uses_aim"]
+const COMMAND_HOOKS: PackedStringArray = ["is_pressed"]
+
 var tunables: GS2DTunables = null
 
 ## What the entity collides against. Null means nothing does.
 var body: GS2DBody = null
+
+## gs-sim's motor, or null where this one runs in script.
+var _kernel: Object = _make_kernel()
+
+## What [member _plain] was answered for.
+var _seen_tunables: GS2DTunables = null
+var _seen_rules: GS2DMassRules = null
+var _seen_body: GS2DBody = null
+var _plain := false
 
 
 static func with_tunables(p_tunables: GS2DTunables) -> GS2DMotor:
 	var motor := GS2DMotor.new()
 	motor.tunables = p_tunables
 	return motor
+
+
+func _make_kernel() -> Object:
+	if not use_native or not ClassDB.class_exists(NATIVE_CLASS):
+		return null
+	if not ClassDB.class_has_method(NATIVE_CLASS, &"simulate_all"):
+		return null
+	if GSNativeHooks.overridden(self, GS2DMotor, HOOKS, "GS2DMotor"):
+		return null
+	return ClassDB.instantiate(NATIVE_CLASS)
+
+
+## Whether the twin may answer for this motor's tunables, mass rules and body, asked again when one is swapped.
+func _is_plain() -> bool:
+	var rules := tunables.mass_rules
+	if tunables != _seen_tunables or rules != _seen_rules or body != _seen_body:
+		_seen_tunables = tunables
+		_seen_rules = rules
+		_seen_body = body
+		_plain = (
+			(body == null or body is GS2DBodyFlat)
+			and not GSNativeHooks.overridden(tunables, GS2DTunables, TUNABLES_HOOKS, "GS2DTunables")
+			and (rules == null or not GSNativeHooks.overridden(
+				rules, GS2DMassRules, RULES_HOOKS, "GS2DMassRules"))
+			and (body == null or not GSNativeHooks.overridden(
+				body, GS2DBodyFlat, BODY_HOOKS, "GS2DBodyFlat"))
+		)
+	return _plain
+
+
+static func _is_plain_command(command: GS2DCommand) -> bool:
+	return command.get_script() == GS2DCommand or not GSNativeHooks.overridden(
+		command, GS2DCommand, COMMAND_HOOKS, "GS2DCommand")
+
+
+## Advances every state by one tick under the command at its index, as [method simulate] on each in order would.
+##
+## For a world that moves many bodies with the same tunables: one call into gs-sim rather than one per body.
+func simulate_all(
+	states: Array[GS2DState],
+	commands: Array[GS2DCommand],
+	delta: float,
+	tick: int = 0
+) -> void:
+	var count := mini(states.size(), commands.size())
+	var done := 0
+
+	if _kernel != null and tunables != null and _is_plain():
+		var plain := true
+		for command in commands:
+			if command != null and not _is_plain_command(command):
+				plain = false
+				break
+		if plain:
+			done = _kernel.simulate_all(states, commands, tunables, body, delta, tick)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+
+	for index in range(done, count):
+		simulate(states[index], commands[index], delta, tick)
 
 
 ## Advances [param state] by [param delta] seconds under [param command].
@@ -42,6 +125,14 @@ func simulate(
 
 	if command == null:
 		command = GS2DCommand.new()
+
+	if (
+		_kernel != null
+		and _is_plain()
+		and _is_plain_command(command)
+		and _kernel.simulate(state, command, tunables, body, delta, tick)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	):
+		return
 
 	state.tick = tick
 

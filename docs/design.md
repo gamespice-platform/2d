@@ -65,6 +65,12 @@ With GameSpice Sim installed the whole grid (cells, positions, radii) lives in i
 - **`kernel()`** is the native grid, or null. A game may ask it for more (Hungario sets a worth per id and asks for a bot's forage), but ids move only through `GS2DGrid`.
 - `_cells`, `_homes`, `_positions` and `_radii` are empty while the native grid holds the state. Read through `ids()`, `position_of()` and `radius_of()`.
 
+The motor is native the same way, through `GSSimMotor2D`, and `GS2DMotor.use_native = false` before the motor is made keeps the script. It covers all three modes, with `GS2DBodyFlat` or no body.
+
+- **Move many bodies with `simulate_all(states, commands, delta, tick)`.** It is one call into the library for the list. `simulate` is one call per body and gives the same bits.
+- **Overriding any method of the simulation keeps the script for what it touches:** the motor's own steps (`_speed_limit`, `_simulate_blob`, `wish_vector` and the rest of `GS2DMotor.HOOKS`), `GS2DBodyFlat.move` and its helpers, `GS2DMassRules.radius_for`, `speed_scale` or `decay`, `GS2DTunables.uses_aim` and `GS2DCommand.is_pressed`. The log says so once per script.
+- **Any other `GS2DBody`** (`GS2DBodyPhysics`, a game's own) always runs in script.
+
 ## Interest scales with size
 
 `GS2DArena.interest_scales_with_size` is on by default and is not a nicety: a blob wide enough to fill the screen cannot see anything it might eat without it. It scales linearly in **radius**, not mass, because radius is what fills the screen.

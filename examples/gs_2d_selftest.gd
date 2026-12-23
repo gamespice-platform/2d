@@ -1,4 +1,4 @@
-extends "res://examples/gs_2d_selftest_net.gd"
+extends "res://examples/gs_2d_selftest_native.gd"
 
 ## Exercises everything in gs-2d, offline and headless.
 ##
@@ -13,13 +13,13 @@ extends "res://examples/gs_2d_selftest_net.gd"
 ## should have found, a scatter field that lays out differently on two machines, and a
 ## client whose predicted move disagrees with the server's.
 
-const CHECKS := 192
+const CHECKS := 199
 
 ## Sections entered against sections that ran to their last line, and against this. A
 ## runtime error inside a section aborts that function and nothing says so; a section that
 ## bailed out early after a failed guard is counted as not finished on purpose. The CHECKS
 ## total is the other half — see docs/testing.md.
-const SECTIONS := 21
+const SECTIONS := 22
 
 
 func _ready() -> void:
@@ -44,6 +44,7 @@ func _run() -> void:
 	_test_grid()
 	_test_grid_overlap()
 	_test_grid_native()
+	_test_motor_native()
 	_test_scatter()
 	_test_arena()
 	_test_interest()

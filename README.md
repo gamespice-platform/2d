@@ -59,7 +59,7 @@ The sampler turns the pointer into a direction and a world-space distance before
 | `GS2DState` | Position, velocity, facing, radius and mass. Can be snapshotted and replayed. |
 | `GS2DTunables` | How the entity moves: top-down, thrust or blob. |
 | `GS2DMassRules` | How mass becomes size, speed and the right to eat. |
-| `GS2DMotor` | The simulation itself. Pure and node-free. |
+| `GS2DMotor` | The simulation itself. Pure and node-free. Native with GameSpice Sim. |
 | `GS2DAdminModifiers` | Admin noclip, freeze and speed step, carried in the state so the owning client predicts them. |
 | `GS2DBody` | Collision. `Flat` is for a bounded rectangle, `Physics` for everything else. |
 | `GS2DGrid` | A uniform spatial hash for local queries. Native with GameSpice Sim (needs gs_core API 68). |
