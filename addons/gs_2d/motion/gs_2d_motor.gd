@@ -124,11 +124,6 @@ func _apply_facing(
 	_sim.face(self, state, command)  # perf-lint: allow dynamic_call a native class reached by name
 
 
-## What an entity with no command this tick is moved by.
-func _empty_command() -> GS2DCommand:
-	return GS2DCommand.new()
-
-
 ## Applies a one-off impulse. What a split, a knockback or an explosion does.
 ##
 ## Deterministic, and takes no time: called on the same tick with the same arguments on
