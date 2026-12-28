@@ -9,6 +9,8 @@ extends GS2DBody
 ## server, and both give the same answer on every machine — which is what makes the
 ## movement predictable at all.
 
+static var _sim: Object = ClassDB.instantiate(&"GSSimMotor2D")
+
 ## The playable rectangle. Zero size means unbounded.
 var bounds: Rect2 = Rect2()
 
@@ -49,45 +51,7 @@ func clear_obstacles() -> void:
 
 func move(from: Vector2, motion: Vector2, radius: float) -> Hit:
 	var hit := Hit.new()
-	var target := from + motion
-
-	# Obstacles first, then bounds. A push out of an obstacle can put the entity
-	# outside the arena, and clamping afterwards is what stops it staying there.
-	var blocked_by_obstacle := false
-
-	for obstacle in obstacles:
-		var centre := Vector2(obstacle.x, obstacle.y)
-		var combined := obstacle.z + radius
-		var offset := target - centre
-		var distance := offset.length()
-
-		if distance >= combined:
-			continue
-
-		blocked_by_obstacle = true
-
-		# A dead-centre overlap has no direction to push along, and normalising a zero
-		# vector gives zero — which leaves the entity inside the obstacle forever.
-		var away := (
-			offset / distance if distance > 0.0001
-			else (from - centre).normalized()
-		)
-
-		if away.length_squared() < 0.5:
-			away = Vector2.RIGHT
-
-		target = centre + away * combined
-		hit.normal = away
-
-	var clamped := _clamp_to_bounds(target, radius)
-
-	if not clamped.is_equal_approx(target):
-		hit.normal = _bounds_normal(target, radius)
-		target = clamped
-		hit.blocked = true
-
-	hit.blocked = hit.blocked or blocked_by_obstacle
-	hit.position = target
+	_sim.flat_move(self, hit, from, motion, radius)  # perf-lint: allow dynamic_call a native class reached by name
 	return hit
 
 
@@ -127,43 +91,7 @@ func reflect(velocity: Vector2, hit: Hit) -> Vector2:
 
 ## Through every obstacle, and still inside [member bounds].
 func move_through(from: Vector2, motion: Vector2, radius: float) -> Vector2:
-	return _clamp_to_bounds(from + motion, radius)
-
-
-func _clamp_to_bounds(at: Vector2, radius: float) -> Vector2:
-	if bounds.size == Vector2.ZERO:
-		return at
-
-	# An entity wider than the arena would clamp to a negative range, so the axis is
-	# centred instead. It is degenerate, and a blob that has eaten the whole map
-	# reaches it.
-	var min_x := bounds.position.x + radius
-	var max_x := bounds.end.x - radius
-	var min_y := bounds.position.y + radius
-	var max_y := bounds.end.y - radius
-
-	return Vector2(
-		(bounds.position.x + bounds.end.x) * 0.5 if min_x > max_x
-			else clampf(at.x, min_x, max_x),
-		(bounds.position.y + bounds.end.y) * 0.5 if min_y > max_y
-			else clampf(at.y, min_y, max_y),
-	)
-
-
-func _bounds_normal(at: Vector2, radius: float) -> Vector2:
-	var normal := Vector2.ZERO
-
-	if at.x - radius < bounds.position.x:
-		normal.x = 1.0
-	elif at.x + radius > bounds.end.x:
-		normal.x = -1.0
-
-	if at.y - radius < bounds.position.y:
-		normal.y = 1.0
-	elif at.y + radius > bounds.end.y:
-		normal.y = -1.0
-
-	return normal.normalized() if normal != Vector2.ZERO else Vector2.ZERO
+	return _sim.flat_through(self, from, motion, radius)  # perf-lint: allow dynamic_call a native class reached by name
 
 
 func describe() -> Dictionary:

@@ -54,6 +54,8 @@ const FLAG_BITS := 16
 const ADMIN_BITS := 8
 
 
+static var _sim: Object = ClassDB.instantiate(&"GSSim2D")
+
 ## Position and velocity are `CUSTOM`, not a built-in type.
 ##
 ## GameSpice Net's quantised vector types are three-component; a 2D game paying for a Z it
@@ -138,16 +140,7 @@ static func read_velocity(reader: Variant) -> Variant:
 ## compares exactly, and a reconciling client is not corrected every tick because the
 ## server's 412.0001 differs from its own 412.0.
 static func pull(state: GS2DState, target: Object) -> void:
-	if state == null or target == null:
-		return
-
-	target.set(&"net_position", state.position)
-	target.set(&"net_velocity", state.velocity)
-	target.set(
-		&"net_mass", clampi(int(round(state.mass)), 0, (1 << MASS_BITS) - 1)
-	)
-	target.set(&"net_flags", state.flags & ((1 << FLAG_BITS) - 1))
-	target.set(&"net_admin", state.admin & ((1 << ADMIN_BITS) - 1))
+	_sim.net_pull(state, target)  # perf-lint: allow dynamic_call a native class reached by name
 
 
 ## Copies received state back into the simulation, on a peer that is not authoritative.
@@ -161,23 +154,7 @@ static func push(
 	state: GS2DState,
 	rules: GS2DMassRules = null
 ) -> void:
-	if source == null or state == null:
-		return
-
-	state.position = source.get(&"net_position")
-	state.velocity = source.get(&"net_velocity")
-	state.mass = float(source.get(&"net_mass"))
-	state.flags = int(source.get(&"net_flags"))
-
-	# Read defensively: a behaviour written before `net_admin` existed has no such property,
-	# `get` answers null, and `int(null)` would abort the whole push — position included.
-	var admin: Variant = source.get(&"net_admin")
-
-	if admin != null:
-		state.admin = int(admin) & GS2DAdminModifiers.ALL
-
-	if rules != null:
-		state.radius = rules.radius_for(state.mass)
+	_sim.net_push(source, state, rules)  # perf-lint: allow dynamic_call a native class reached by name
 
 
 ## Bits one entity's full state costs. For a bandwidth estimate.

@@ -4,7 +4,7 @@
 
 Read the family [CLAUDE.md](../../CLAUDE.md) first; this file is only what is specific to the 2D layer. Classes are `GS2D*`, because `class_name` is global.
 
-**The distributable is `addons/gs_2d/`.** It requires gs-core and gs-camera (both symlinked, `.gitignore`; `addons/gs_camera`) and names no class outside them: `GS2DCameraRig` takes its zoom and clamp arithmetic from `GSCameraZoom2D`. game-hungario is the one game on it.
+**The distributable is `addons/gs_2d/`.** It requires gs-core, gs-camera and gs-sim's library (the addons symlinked, `.gitignore`; `addons/gs_camera`) and names no class outside them: `GS2DCameraRig` takes its zoom and clamp arithmetic from `GSCameraZoom2D`, and the motor, grid, controller tick and camera run in gs-sim, reached by class name. game-hungario is the one game on it.
 
 ## Read before
 

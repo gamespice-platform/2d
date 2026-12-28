@@ -1,7 +1,6 @@
 extends "res://examples/gs_2d_selftest_net.gd"
 
-## Self-test layer: gs-sim's motor against the script's, and the subclasses that keep the script.
-## Without the library both sides are the script, so the counts below fail anywhere but on CI.
+## Self-test layer: one body or a list gives the same bits, and what a subclass replaces still decides.
 
 
 class SlowMotor:
@@ -32,37 +31,6 @@ class EagerCommand:
 
 	func is_pressed(button: int) -> bool:
 		return button == BUTTON_BOOST or super(button)
-
-
-## Only a build server may run without the library, and never when GS_SIM_REQUIRE_NATIVE=1 or --require-native asks.
-func _waived(native_class: StringName) -> bool:
-	if OS.get_environment("GS_SIM_REQUIRE_NATIVE") == "1" or "--require-native" in OS.get_cmdline_user_args():
-		return false
-	return OS.has_environment("CI") and not ClassDB.class_exists(native_class)
-
-
-## How many of a plain crowd the library itself moved in [param mode], with and without a body: 12 of 12.
-func _library_moved(rng: RandomNumberGenerator, mode: int) -> int:
-	var moved := 0
-	for body: GS2DBody in [null, _pillars()]:
-		var motor := _native_motor(_random_tunables(rng, mode), body)
-		if motor._kernel == null or not motor._is_plain():
-			continue
-		var states: Array[GS2DState] = []
-		var commands: Array[GS2DCommand] = []
-		for index in range(6):
-			states.append(_random_state(rng))
-			commands.append(_random_command(rng))
-		moved += int(motor._kernel.simulate_all(states, commands, motor.tunables, body, STEP, 1))
-	return moved
-
-
-func _script_motor(tunables: GS2DTunables, body: GS2DBody) -> GS2DMotor:
-	GS2DMotor.use_native = false
-	var motor := GS2DMotor.with_tunables(tunables)
-	GS2DMotor.use_native = true
-	motor.body = body
-	return motor
 
 
 func _native_motor(tunables: GS2DTunables, body: GS2DBody) -> GS2DMotor:
@@ -122,31 +90,25 @@ func _same_state(a: GS2DState, b: GS2DState) -> bool:
 	)
 
 
-## Runs one random crowd three ways, and names the first tick that differs.
+## Runs one random crowd body by body and as a list, and names the first tick that differs.
 func _race(rng: RandomNumberGenerator, mode: int, body: GS2DBody) -> String:
 	var tunables := _random_tunables(rng, mode)
-	var script_motor := _script_motor(tunables, body)
-	var native_motor := _native_motor(tunables, body)
-	var scripted: Array[GS2DState] = []
+	var motor := _native_motor(tunables, body)
 	var single: Array[GS2DState] = []
 	var listed: Array[GS2DState] = []
 	for index in range(6):
 		var state := _random_state(rng)
-		scripted.append(state)
-		single.append(state.duplicate_state())
+		single.append(state)
 		listed.append(state.duplicate_state())
 	for tick in range(1, 91):
 		var commands: Array[GS2DCommand] = []
-		for index in range(scripted.size()):
+		for index in range(single.size()):
 			commands.append(null if rng.randf() < 0.02 else _random_command(rng))
-		native_motor.simulate_all(listed, commands, STEP, tick)
-		for index in range(scripted.size()):
-			script_motor.simulate(scripted[index], commands[index], STEP, tick)
-			native_motor.simulate(single[index], commands[index], STEP, tick)
-			if not _same_state(scripted[index], single[index]):
-				return "simulate, tick %d: %s against %s" % [tick, scripted[index].describe(), single[index].describe()]
-			if not _same_state(scripted[index], listed[index]):
-				return "simulate_all, tick %d: %s against %s" % [tick, scripted[index].describe(), listed[index].describe()]
+		motor.simulate_all(listed, commands, STEP, tick)
+		for index in range(single.size()):
+			motor.simulate(single[index], commands[index], STEP, tick)
+			if not _same_state(single[index], listed[index]):
+				return "tick %d: %s against %s" % [tick, single[index].describe(), listed[index].describe()]
 	return ""
 
 
@@ -162,9 +124,7 @@ func _test_motor_native() -> void:
 			differ = _race(rng, mode, body)
 			if differ != "":
 				break
-		_check(differ == "", "mode %d lands on the script's bits" % mode, differ)
-		var moved := _library_moved(rng, mode)
-		_check(_waived(GS2DMotor.NATIVE_CLASS) or moved == 12, "and gs-sim moved every body of it", "%d of 12" % moved)
+		_check(differ == "", "mode %d: a list lands on the bits of single steps" % mode, differ)
 
 	var fast := GS2DTunables.topdown()
 	var plain := _travel(_native_motor(fast, null), _move_command(Vector2.RIGHT))

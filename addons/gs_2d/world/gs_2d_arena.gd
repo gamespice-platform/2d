@@ -21,6 +21,8 @@ const SERVICE := &"gs_2d_arena"
 signal entity_registered(id: int)
 signal entity_forgotten(id: int)
 
+static var _sim: Object = ClassDB.instantiate(&"GSSim2D")
+
 @export_group("World")
 
 ## The playable rectangle, in world units.
@@ -150,14 +152,7 @@ func entity_count() -> int:
 ## motor would make the motor depend on the arena; doing it lazily per query would
 ## re-place the same entity many times a tick.
 func sync_grid() -> void:
-	for key in _states.keys():
-		var state: GS2DState = _states[key]
-
-		if state == null or not state.active:
-			grid.remove(int(key))
-			continue
-
-		grid.place(int(key), state.position, state.radius)
+	_sim.sync_grid(grid, _states)  # perf-lint: allow dynamic_call a native class reached by name
 
 
 ## Everything overlapping a circle. What eating and collision are built on.
