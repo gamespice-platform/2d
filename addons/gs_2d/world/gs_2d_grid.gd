@@ -15,73 +15,27 @@ extends RefCounted
 ## Ids are integers a game assigns. The grid never holds an object, so an entity that
 ## is freed without being removed is a stale id rather than a dangling reference.
 ##
-## With GameSpice Sim present the whole state lives in its `GSSimGrid2D` and the private
-## dictionaries below stay empty: read a grid through its methods. Extending it, and what
-## keeps a subclass on the script: docs/design.md.
-
-## Whether grids made from now on keep their state in gs-sim where the library has it.
-static var use_native := true
-
-const NATIVE_CLASS := &"GSSimGrid2D"
-## What the queries call on themselves. A subclass replacing one keeps the script grid, logged once.
-const HOOKS: PackedStringArray = [
-	"_key_of", "_key_from_cell", "_remove_from_cell", "position_of", "radius_of", "query_rect"
-]
+## The state lives in GameSpice Sim's `GSSimGrid2D`: read a grid through its methods.
 
 ## Cell size in world units. Set it to roughly the largest query radius: too small and
 ## a query walks many cells, too large and each cell holds everything.
 var cell_size: float = 128.0:
 	set(value):
 		cell_size = value
-		if _kernel != null:
-			_kernel.set_cell_size(value)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+		_sim.set_cell_size(value)  # perf-lint: allow dynamic_call a native class reached by name
 
-## gs-sim's grid when it holds the state, else null. See [method kernel].
-var _kernel: Object = null
-
-## cell key -> Array[int] of ids.
-var _cells: Dictionary = {}
-
-## id -> cell key, so a move knows which cell to leave.
-var _homes: Dictionary = {}
-
-## id -> Vector2 position, so a query can reject without the caller supplying them.
-var _positions: Dictionary = {}
-
-## id -> radius, for queries that need to account for entity size.
-var _radii: Dictionary = {}
-
-## The largest radius currently placed, maintained by [method place].
-##
-## [method place] only ever raises it — lowering it on every removal would be a walk of
-## every entity per removal — so a world whose biggest entity has left keeps querying a
-## slightly wider rectangle until [method recompute_bounds] is called. That is a small
-## cost and a correct answer; the other way round is a missed overlap.
-var _largest_radius: float = 0.0
+## gs-sim's grid, which holds the state. See [method kernel].
+var _sim: Object = ClassDB.instantiate(&"GSSimGrid2D")
 
 
 func _init(p_cell_size: float = 128.0) -> void:
 	cell_size = maxf(1.0, p_cell_size)
-	_kernel = _make_kernel()
 
 
-## The `GSSimGrid2D` that is this grid's state, or null where the script holds it. A game may
+## The `GSSimGrid2D` that is this grid's state. A game may
 ## ask it for more than the methods here do, but moves ids only through this class.
 func kernel() -> Object:
-	return _kernel
-
-
-func _make_kernel() -> Object:
-	if not use_native or not ClassDB.class_exists(NATIVE_CLASS):
-		return null
-	if not ClassDB.class_has_method(NATIVE_CLASS, &"place_sized"):
-		return null
-	if GSNativeHooks.overridden(self, GS2DGrid, HOOKS, "GS2DGrid"):
-		return null
-	var made: Object = ClassDB.instantiate(NATIVE_CLASS)
-	if made != null:
-		made.set_cell_size(cell_size)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-	return made
+	return _sim
 
 
 ## Adds or moves an entity.
@@ -90,119 +44,35 @@ func _make_kernel() -> Object:
 ## it wrong for the entity that was removed and re-added on the same tick, and the
 ## symptom is an entity in two cells at once.
 func place(id: int, position: Vector2, radius: float = 0.0) -> void:
-	if _kernel != null:
-		_kernel.place_sized(id, position, radius)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-		return
-
-	var key := _key_of(position)
-	var previous: Variant = _homes.get(id)
-
-	if previous != null and int(previous) == key:
-		_positions[id] = position
-		_radii[id] = radius
-		_largest_radius = maxf(_largest_radius, radius)
-		return
-
-	if previous != null:
-		_remove_from_cell(int(previous), id)
-
-	var bucket: Array = _cells.get(key, [])
-	bucket.append(id)
-	_cells[key] = bucket
-
-	_homes[id] = key
-	_positions[id] = position
-	_radii[id] = radius
-	_largest_radius = maxf(_largest_radius, radius)
+	_sim.place_sized(id, position, radius)  # perf-lint: allow dynamic_call a native class reached by name
 
 
 func remove(id: int) -> void:
-	if _kernel != null:
-		_kernel.remove(id)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-		return
-
-	var home: Variant = _homes.get(id)
-
-	if home != null:
-		_remove_from_cell(int(home), id)
-
-	_homes.erase(id)
-	_positions.erase(id)
-	_radii.erase(id)
+	_sim.remove(id)  # perf-lint: allow dynamic_call a native class reached by name
 
 
 func has(id: int) -> bool:
-	if _kernel != null:
-		return _kernel.has(id)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-	return _homes.has(id)
+	return _sim.has(id)  # perf-lint: allow dynamic_call a native class reached by name
 
 
 func position_of(id: int) -> Vector2:
-	if _kernel != null:
-		return _kernel.position_of(id)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-	return _positions.get(id, Vector2.ZERO)
+	return _sim.position_of(id)  # perf-lint: allow dynamic_call a native class reached by name
 
 
 func radius_of(id: int) -> float:
-	if _kernel != null:
-		return _kernel.radius_of(id)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-	return float(_radii.get(id, 0.0))
+	return _sim.radius_of(id)  # perf-lint: allow dynamic_call a native class reached by name
 
 
 func size() -> int:
-	if _kernel != null:
-		return _kernel.size()  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-	return _homes.size()
+	return _sim.size()  # perf-lint: allow dynamic_call a native class reached by name
 
 
 func cell_count() -> int:
-	if _kernel != null:
-		return _kernel.cell_count()  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-	return _cells.size()
+	return _sim.cell_count()  # perf-lint: allow dynamic_call a native class reached by name
 
 
 func clear() -> void:
-	if _kernel != null:
-		_kernel.clear()  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-		return
-
-	_cells.clear()
-	_homes.clear()
-	_positions.clear()
-	_radii.clear()
-	_largest_radius = 0.0
-
-
-func _remove_from_cell(key: int, id: int) -> void:
-	var bucket: Array = _cells.get(key, [])
-	var index := bucket.find(id)
-
-	if index >= 0:
-		# swap-and-pop: order within a cell is not meaningful, and erase() on a large
-		# bucket is a memmove per removal in a loop that runs per entity per tick.
-		bucket[index] = bucket[bucket.size() - 1]
-		bucket.resize(bucket.size() - 1)
-
-	if bucket.is_empty():
-		# Empty cells are dropped, or a world an entity has crossed once holds a cell
-		# for every square it has ever been in.
-		_cells.erase(key)
-	else:
-		_cells[key] = bucket
-
-
-## Packs a cell coordinate into one integer key.
-##
-## Two 32-bit halves of a 64-bit int rather than a `Vector2i` key: an integer key hashes
-## and compares in one operation, and this is the hottest line in the whole addon.
-func _key_of(position: Vector2) -> int:
-	var cx := int(floor(position.x / cell_size))
-	var cy := int(floor(position.y / cell_size))
-	return ((cx & 0xFFFFFFFF) << 32) | (cy & 0xFFFFFFFF)
-
-
-static func _key_from_cell(cx: int, cy: int) -> int:
-	return ((cx & 0xFFFFFFFF) << 32) | (cy & 0xFFFFFFFF)
+	_sim.clear()  # perf-lint: allow dynamic_call a native class reached by name
 
 
 ## Ids whose position is within [param radius] of [param centre].
@@ -215,16 +85,7 @@ func query_circle(
 	radius: float,
 	exclude: int = 0
 ) -> Array[int]:
-	if _kernel != null:
-		return _kernel.ids_in_circle(centre, radius, exclude)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-	var out: Array[int] = []
-	var limit := radius * radius
-
-	for id in query_rect(Rect2(centre - Vector2(radius, radius), Vector2(radius, radius) * 2.0), exclude):
-		if position_of(id).distance_squared_to(centre) <= limit:
-			out.append(id)
-
-	return out
+	return _sim.ids_in_circle(centre, radius, exclude)  # perf-lint: allow dynamic_call a native class reached by name
 
 
 ## Ids whose position is inside [param rect].
@@ -232,29 +93,7 @@ func query_circle(
 ## The rectangle version is what interest management wants: a client sees a screen, and
 ## a screen is a rectangle.
 func query_rect(rect: Rect2, exclude: int = 0) -> Array[int]:
-	if _kernel != null:
-		return _kernel.ids_in_rect(rect, exclude)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-	var out: Array[int] = []
-
-	var min_x := int(floor(rect.position.x / cell_size))
-	var max_x := int(floor(rect.end.x / cell_size))
-	var min_y := int(floor(rect.position.y / cell_size))
-	var max_y := int(floor(rect.end.y / cell_size))
-
-	for cx in range(min_x, max_x + 1):
-		for cy in range(min_y, max_y + 1):
-			var bucket: Array = _cells.get(_key_from_cell(cx, cy), [])
-
-			for entry in bucket:
-				var id := int(entry)
-
-				if id == exclude:
-					continue
-
-				if rect.has_point(position_of(id)):
-					out.append(id)
-
-	return out
+	return _sim.ids_in_rect(rect, exclude)  # perf-lint: allow dynamic_call a native class reached by name
 
 
 ## Ids whose *circle* overlaps a circle at [param centre].
@@ -270,54 +109,25 @@ func query_overlapping(
 	radius: float,
 	exclude: int = 0
 ) -> Array[int]:
-	if _kernel != null:
-		return _kernel.ids_overlapping(centre, radius, exclude)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-	var out: Array[int] = []
-	var reach := radius + _largest_radius
-
-	for id in query_rect(Rect2(centre - Vector2(reach, reach), Vector2(reach, reach) * 2.0), exclude):
-		var other := position_of(id)
-		if other.distance_to(centre) <= radius + radius_of(id):
-			out.append(id)
-
-	return out
+	return _sim.ids_overlapping(centre, radius, exclude)  # perf-lint: allow dynamic_call a native class reached by name
 
 
-## Recomputes the largest radius. See [member _largest_radius].
+## Recomputes the largest radius placed. [method place] only ever raises it, so a world whose
+## biggest entity has left queries a slightly wider rectangle until this is called.
 func recompute_bounds() -> void:
-	if _kernel != null:
-		_kernel.recompute_bounds()  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-		return
-
-	_largest_radius = 0.0
-	for id in _radii.keys():
-		_largest_radius = maxf(_largest_radius, float(_radii[id]))
+	_sim.recompute_bounds()  # perf-lint: allow dynamic_call a native class reached by name
 
 
 func ids() -> Array[int]:
-	if _kernel != null:
-		return _kernel.ids()  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-	var out: Array[int] = []
-	for key in _homes.keys():
-		out.append(int(key))
-	out.sort()
-	return out
+	return _sim.ids()  # perf-lint: allow dynamic_call a native class reached by name
 
 
 func describe() -> Dictionary:
-	var largest := 0
-	var widest := _largest_radius
-	if _kernel != null:
-		largest = _kernel.largest_cell()  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-		widest = _kernel.largest_radius()  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-	for key in _cells.keys():
-		largest = maxi(largest, (_cells[key] as Array).size())
-
 	return {
 		"entities": size(),
 		"cells": cell_count(),
 		"cell_size": cell_size,
-		"largest_cell": largest,
-		"largest_radius": widest,
-		"native": _kernel != null,
+		"largest_cell": _sim.largest_cell(),  # perf-lint: allow dynamic_call a native class reached by name
+		"largest_radius": _sim.largest_radius(),  # perf-lint: allow dynamic_call a native class reached by name
+		"native": true,
 	}

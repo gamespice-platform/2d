@@ -14,6 +14,8 @@ extends Camera2D
 
 const CHANNEL := "dot2d.camera"
 
+static var _sim: Object = ClassDB.instantiate(&"GSSim2D")
+
 @export_group("Target")
 
 ## What to follow. A [Node2D]; usually the controlled entity.
@@ -57,8 +59,6 @@ const CHANNEL := "dot2d.camera"
 var _target: Node2D = null
 var _arena: GS2DArena = null
 var _zoom_target: float = 1.0
-## Carries the zoom exports into GameSpice Camera's [GSCameraZoom2D], which owns the zoom and clamp arithmetic.
-var _cfg := GSCameraConfig.new()
 
 
 func _ready() -> void:
@@ -94,47 +94,17 @@ func bind_arena(arena: GS2DArena) -> void:
 
 
 func _process(delta: float) -> void:
-	if Engine.is_editor_hint():
+	if Engine.is_editor_hint() or not is_instance_valid(_target):
 		return
-
-	if _target == null or not is_instance_valid(_target):
-		return
-
-	_follow(delta)
-	_zoom(delta)
-	_clamp()
+	_sim.camera_step(self, delta)  # perf-lint: allow dynamic_call a native class reached by name
 
 
 func _follow(delta: float) -> void:
-	if follow_sec <= 0.0:
-		global_position = _target.global_position
-		return
-
-	global_position = global_position.lerp(
-		_target.global_position, clampf(delta / follow_sec, 0.0, 1.0)
-	)
+	_sim.camera_follow(self, delta)  # perf-lint: allow dynamic_call a native class reached by name
 
 
 func _zoom(delta: float) -> void:
-	if not zoom_with_size:
-		return
-
-	var radius := _target_radius()
-
-	if radius > 0.0:
-		_cfg.zoom_2d_reference = reference_radius
-		_cfg.zoom_2d_exponent = zoom_exponent
-		_cfg.zoom_2d_min = min_zoom
-		_cfg.zoom_2d_max = max_zoom
-		_zoom_target = GSCameraZoom2D.zoom_for(_cfg, radius, base_zoom)
-
-	var current := zoom.x
-	var next := (
-		_zoom_target if zoom_sec <= 0.0
-		else lerpf(current, _zoom_target, clampf(delta / zoom_sec, 0.0, 1.0))
-	)
-
-	zoom = Vector2(next, next)
+	_sim.camera_zoom(self, delta)  # perf-lint: allow dynamic_call a native class reached by name
 
 
 ## The target's radius, from a [GS2DController] if it has one.
@@ -142,10 +112,7 @@ func _zoom(delta: float) -> void:
 ## Duck-typed rather than requiring a controller, so a camera can follow anything —
 ## a plain sprite, a cursor, a cinematic marker — and simply not zoom.
 func _target_radius() -> float:
-	if _target.has_method(&"describe") and _target is GS2DController:
-		return (_target as GS2DController).state.radius
-
-	return 0.0
+	return _sim.camera_target_radius(self)  # perf-lint: allow dynamic_call a native class reached by name
 
 
 ## The world half-extent the viewport shows at the current zoom.
@@ -173,17 +140,7 @@ func _half_extent() -> Vector2:
 ## clamping against last frame's zoom lets a corner of the world show through for one
 ## frame every time the camera zooms out.
 func _clamp() -> void:
-	if not clamp_to_arena or _arena == null or not is_instance_valid(_arena):
-		return
-
-	var bounds := _arena.bounds
-
-	if bounds.size == Vector2.ZERO:
-		return
-
-	# A view wider than the world is centred rather than clamped to a negative range, which is
-	# the normal case for a small arena or a very zoomed-out blob.
-	global_position = GSCameraZoom2D.clamp_centre(global_position, _half_extent(), bounds)
+	_sim.camera_clamp(self)  # perf-lint: allow dynamic_call a native class reached by name
 
 
 ## The world rectangle currently visible. What interest management can be checked

@@ -54,22 +54,19 @@ Two thousand pellets and forty players is 80,000 pair tests a tick done naively.
 
 - **`place()` is both add and move.** A caller that has to know which gets it wrong for the entity removed and re-added on the same tick, and the symptom is an entity in two cells at once.
 - **Empty cells are erased.** Otherwise a world an entity has crossed once holds a cell for every square it has ever been in.
-- **`query_overlapping` is not `query_circle`.** The first tests circle-against-circle and widens its search by the largest radius in the grid; the second tests centres. A blob big enough to contain another blob's centre and one merely touching it are different questions, and eating needs the first. `_largest_radius` only ever rises on `place()` (lowering it per removal would be a walk of every entity), so `recompute_bounds()` exists and is optional. A slightly wide query is correct; a narrow one misses an overlap.
+- **`query_overlapping` is not `query_circle`.** The first tests circle-against-circle and widens its search by the largest radius in the grid; the second tests centres. A blob big enough to contain another blob's centre and one merely touching it are different questions, and eating needs the first. The largest radius only ever rises on `place()` (lowering it per removal would be a walk of every entity), so `recompute_bounds()` exists and is optional. A slightly wide query is correct; a narrow one misses an overlap.
 
 ### Native, and extending it
 
-With GameSpice Sim installed the whole grid (cells, positions, radii) lives in its `GSSimGrid2D`, and each query is one call that returns the same ids in the same order as the script. Without the library, or with `GS2DGrid.use_native = false` before the grid is made, the script below it runs. `describe().native` says which.
+The whole grid (cells, positions, radii) lives in GameSpice Sim's `GSSimGrid2D`, and each query is one call. GameSpice Sim is required: there is no script copy.
 
-- **Extend `place`, `remove`, `clear`, `query_circle`, `query_overlapping` or `recompute_bounds`** and call `super`: they are called from script either way, so an override always runs.
-- **Replacing `_key_of`, `_key_from_cell`, `_remove_from_cell`, `position_of`, `radius_of` or `query_rect`** changes what the queries do inside, so that subclass keeps the script grid and the log says so once.
-- **`kernel()`** is the native grid, or null. A game may ask it for more (Hungario sets a worth per id and asks for a bot's forage), but ids move only through `GS2DGrid`.
-- `_cells`, `_homes`, `_positions` and `_radii` are empty while the native grid holds the state. Read through `ids()`, `position_of()` and `radius_of()`.
+- **Extend `place`, `remove`, `clear`, `query_circle`, `query_overlapping` or `recompute_bounds`** and call `super`. An override of `position_of`, `radius_of` or `query_rect` answers its own callers only; the other queries do not ask it.
+- **`kernel()`** is the native grid. A game may ask it for more (Hungario sets a worth per id and asks for a bot's forage), but ids move only through `GS2DGrid`.
 
-The motor is native the same way, through `GSSimMotor2D`, and `GS2DMotor.use_native = false` before the motor is made keeps the script. It covers all three modes, with `GS2DBodyFlat` or no body.
+The motor runs in `GSSimMotor2D`, and a controller's tick, the camera, the arena's grid sync and the net copy in `GSSim2D`.
 
 - **Move many bodies with `simulate_all(states, commands, delta, tick)`.** It is one call into the library for the list. `simulate` is one call per body and gives the same bits.
-- **Overriding any method of the simulation keeps the script for what it touches:** the motor's own steps (`_speed_limit`, `_simulate_blob`, `wish_vector` and the rest of `GS2DMotor.HOOKS`), `GS2DBodyFlat.move` and its helpers, `GS2DMassRules.radius_for`, `speed_scale` or `decay`, `GS2DTunables.uses_aim` and `GS2DCommand.is_pressed`. The log says so once per script.
-- **Any other `GS2DBody`** (`GS2DBodyPhysics`, a game's own) always runs in script.
+- **Overrides still run:** the motor's steps (`_speed_limit`, `_simulate_blob`, `wish_vector` and the rest), any `GS2DBody`'s `move`, `move_through` and `reflect`, `GS2DMassRules.radius_for`, `speed_scale` and `decay`, `GS2DTunables.uses_aim`, `GS2DCommand.is_pressed`, and the camera's `_follow`, `_zoom`, `_clamp` and `_target_radius`. The library calls back only for the ones a subclass replaces.
 
 ## Interest scales with size
 

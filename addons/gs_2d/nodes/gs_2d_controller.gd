@@ -32,6 +32,8 @@ enum Drive {
 	REMOTE,
 }
 
+static var _sim: Object = ClassDB.instantiate(&"GSSim2D")
+
 @export_group("Role")
 
 @export var drive: Drive = Drive.LOCAL
@@ -168,77 +170,12 @@ func attach(p_arena: GS2DArena, id: int) -> void:
 func _physics_process(delta: float) -> void:
 	if Engine.is_editor_hint() or not _started:
 		return
-
-	if drive == Drive.REMOTE:
-		_publish()
-		return
-
-	if drive == Drive.COMMANDED:
-		# A commanded controller is stepped by whoever owns the tick — a netcode
-		# manager, a test — so it must not also step itself here.
-		return
-
-	_accumulator += delta
-	var step := 1.0 / float(tick_rate)
-
-	# Bounded so a long stall does not spend a whole frame catching up, which on a
-	# loading hitch is a second of simulation in one frame and a player who teleports.
-	var budget := max_catchup_ticks
-
-	while _accumulator >= step and budget > 0:
-		_accumulator -= step
-		budget -= 1
-		_tick += 1
-		simulate_tick(_tick, step)
-
-	if budget == 0:
-		_accumulator = 0.0
+	_sim.controller_step(self, delta)  # perf-lint: allow dynamic_call a native class reached by name
 
 
 ## Simulates one tick. The whole of the simulation for this entity.
 func simulate_tick(tick: int, delta: float) -> void:
-	if not _started or drive == Drive.REMOTE:
-		return
-
-	var command := current_command
-
-	if command == null and drive == Drive.LOCAL and sampler != null:
-		if sampler.has_method(&"sample"):
-			command = sampler.call(&"sample", delta)
-
-	if command == null:
-		# Repeat the last command rather than falling to zero. A dropped input packet
-		# should read as "still holding the key", which is what actually happened, not
-		# as "let go" — and a blob that stops every time a packet is late is unplayable
-		# at any latency.
-		command = _last_command if _last_command != null else GS2DCommand.new()
-
-	var before_mass := state.mass
-	var before_position := state.position
-
-	motor.simulate(state, command, delta, tick)
-
-	_last_command = command.duplicate_command()
-	current_command = null
-
-	if arena != null and entity_id != 0:
-		arena.grid.place(entity_id, state.position, state.radius)
-
-	_publish()
-
-	if not _replaying:
-		if not is_equal_approx(before_mass, state.mass):
-			mass_changed.emit(before_mass, state.mass)
-
-		# The move being shorter than the velocity asked for is the only evidence a
-		# body reports, and it is what a wall-slide sound is triggered from.
-		var wanted := state.velocity.length() * delta
-		var moved := before_position.distance_to(state.position)
-
-		if wanted > 0.01 and moved < wanted * 0.5:
-			collided.emit((state.position - before_position).normalized())
-
-	simulated.emit(tick, state)
+	_sim.controller_tick(self, tick, delta)  # perf-lint: allow dynamic_call a native class reached by name
 
 
 ## Hands in a command for the next tick. What a server does with a received input.
@@ -302,13 +239,7 @@ func set_mass(mass: float) -> void:
 
 
 func _publish() -> void:
-	global_position = state.position
-
-	if tunables != null and not tunables.face_velocity and tunables.mode \
-		!= GS2DTunables.Mode.THRUST:
-		return
-
-	rotation = state.facing
+	_sim.controller_publish(self)  # perf-lint: allow dynamic_call a native class reached by name
 
 
 ## Speed this entity can currently reach, for a HUD.
