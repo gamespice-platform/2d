@@ -6,6 +6,14 @@ This is a GameSpice addon, MIT licensed and built with Claude Code. Its headless
 
 It gives you three movement feels (top-down, thrust, and mass-based blob), a spatial hash for fast neighbour queries, seeded pellet fields, and `Vector2` replication specs. [game-hungario](https://github.com/zees-games/game-hungario) is built on it.
 
+## In game
+
+[Hungario](https://github.com/zees-games/game-hungario) moves and grows its players on this addon.
+
+| Mass-based blobs | The whole arena |
+| --- | --- |
+| ![Mass-based blobs](https://raw.githubusercontent.com/zees-games/game-hungario/main/docs/screenshots/big-and-small.png) | ![The whole arena](https://raw.githubusercontent.com/zees-games/game-hungario/main/docs/screenshots/arena.png) |
+
 ## Install / Getting started
 
 1. Copy `addons/gs_2d/`, `addons/gs_core/` and `addons/gs_camera/` into your project.
