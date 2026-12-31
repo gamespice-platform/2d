@@ -1,6 +1,6 @@
 @tool
 class_name GS2DCameraRig
-extends Camera2D
+extends GSSim2DCameraNode
 
 ## Follows an entity, zooms with its size, and stays inside the arena.
 ##
@@ -91,12 +91,6 @@ func follow(node: Node2D) -> void:
 
 func bind_arena(arena: GS2DArena) -> void:
 	_arena = arena
-
-
-func _process(delta: float) -> void:
-	if Engine.is_editor_hint() or not is_instance_valid(_target):
-		return
-	_sim.camera_step(self, delta)  # perf-lint: allow dynamic_call a native class reached by name
 
 
 func _follow(delta: float) -> void:
