@@ -104,71 +104,7 @@ func _register_defaults() -> void:
 ## outside the tree — it returns an empty command rather than failing, which is what a
 ## headless test wants.
 func sample(_delta: float = 0.0) -> GS2DCommand:
-	var command := GS2DCommand.new()
-
-	if suspended or not is_inside_tree():
-		return command
-
-	command.move = Input.get_vector(
-		move_left, move_right, move_up, move_down
-	)
-
-	command.set_button(
-		GS2DCommand.BUTTON_ACTION, _pressed(action_button)
-	)
-	command.set_button(GS2DCommand.BUTTON_ALT, _pressed(alt_button))
-	command.set_button(GS2DCommand.BUTTON_BOOST, _pressed(boost_button))
-	command.set_button(GS2DCommand.BUTTON_SPLIT, _pressed(split_button))
-	command.set_button(GS2DCommand.BUTTON_EJECT, _pressed(eject_button))
-
-	_apply_pointer(command)
-	command.sanitise(max_reach)
-	return command
-
-
-func _pressed(action: StringName) -> bool:
-	return action != &"" and InputMap.has_action(action) and Input.is_action_pressed(action)
-
-
-func _apply_pointer(command: GS2DCommand) -> void:
-	if not use_pointer or _origin == null or not _origin.is_inside_tree():
-		# Without a pointer the aim is the movement direction, so a game that switches
-		# between the two does not have to special-case which one is live.
-		command.aim = command.move.normalized() if command.move != Vector2.ZERO else Vector2.ZERO
-		command.reach = max_reach if command.aim != Vector2.ZERO else 0.0
-		return
-
-	var target := _pointer_world_position()
-
-	if target == null:
-		command.aim = Vector2.ZERO
-		command.reach = 0.0
-		return
-
-	var offset: Vector2 = (target as Vector2) - _origin.global_position
-
-	command.aim = offset.normalized() if offset.length_squared() > 0.000001 else Vector2.ZERO
-	command.reach = minf(offset.length(), max_reach)
-
-
-## Where the pointer is, in world coordinates. Null when there is no pointer.
-##
-## The canvas transform is what turns a screen position into a world one, and it
-## already accounts for the camera's position and zoom — which is why this works on a
-## zoomed-out blob without any special case.
-func _pointer_world_position() -> Variant:
-	if _touching:
-		return _origin.get_canvas_transform().affine_inverse() * _touch_position
-
-	if DisplayServer.get_name() == "headless":
-		return null
-
-	var viewport := _origin.get_viewport()
-
-	if viewport == null:
-		return null
-
-	return _origin.get_global_mouse_position()
+	return read_devices() as GS2DCommand
 
 
 func describe() -> Dictionary:

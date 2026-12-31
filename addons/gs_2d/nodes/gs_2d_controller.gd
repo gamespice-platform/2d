@@ -179,11 +179,7 @@ func apply_command(command: GS2DCommand) -> void:
 
 ## Overwrites the state from the network. What a remote entity does.
 func apply_state(remote: GS2DState) -> void:
-	state.copy_from(remote)
-	_publish()
-
-	if arena != null and entity_id != 0:
-		arena.grid.place(entity_id, state.position, state.radius)
+	_sim.controller_apply(self, remote)  # perf-lint: allow dynamic_call a native class reached by name
 
 
 ## Marks the following ticks as a reconciliation replay, so signals that would fire an
