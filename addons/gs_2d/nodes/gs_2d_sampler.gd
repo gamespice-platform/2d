@@ -1,6 +1,6 @@
 @tool
 class_name GS2DSampler
-extends Node
+extends GSSim2DSamplerNode
 
 ## Turns devices into a [GS2DCommand]. The only place GameSpice 2D reads input.
 ##
@@ -96,18 +96,6 @@ func _register_defaults() -> void:
 		var event := InputEventKey.new()
 		event.physical_keycode = int(table[action])
 		InputMap.action_add_event(action, event)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if not touch_as_pointer:
-		return
-
-	if event is InputEventScreenTouch:
-		var touch := event as InputEventScreenTouch
-		_touching = touch.pressed
-		_touch_position = touch.position
-	elif event is InputEventScreenDrag:
-		_touch_position = (event as InputEventScreenDrag).position
 
 
 ## Produces the command for this tick.
