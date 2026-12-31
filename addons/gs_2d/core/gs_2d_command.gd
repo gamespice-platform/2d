@@ -1,5 +1,5 @@
 class_name GS2DCommand
-extends RefCounted
+extends GSSim2DCommand
 
 ## What a 2D player asked for on one tick.
 ##
@@ -42,83 +42,6 @@ var aim: Vector2 = Vector2.ZERO
 var reach: float = 0.0
 
 var buttons: int = 0
-
-
-func is_pressed(button: int) -> bool:
-	return (buttons & button) != 0
-
-
-func set_button(button: int, pressed: bool) -> void:
-	if pressed:
-		buttons |= button
-	else:
-		buttons &= ~button
-
-
-## Buttons pressed on this command that were not pressed on [param previous].
-##
-## Splitting and ejecting are edge-triggered. Reading the level instead is a blob that
-## splits sixty times a second for as long as the key is held.
-func pressed_since(previous: GS2DCommand) -> int:
-	if previous == null:
-		return buttons
-	return buttons & ~previous.buttons
-
-
-func just_pressed(button: int, previous: GS2DCommand) -> bool:
-	return (pressed_since(previous) & button) != 0
-
-
-## Clears what this command would make happen, keeps where it points: given to a silent or
-## blacked-out player ([code]GSNetInput._neutralise[/code] calls this on its members).
-## Move, reach (the speed in pointer mode) and every button go; [member aim] stays.
-func neutralise() -> void:
-	move = Vector2.ZERO
-	reach = 0.0
-	buttons = 0
-
-
-func duplicate_command() -> GS2DCommand:
-	var copy := GS2DCommand.new()
-	copy.move = move
-	copy.aim = aim
-	copy.reach = reach
-	copy.buttons = buttons
-	return copy
-
-
-func equals(other: GS2DCommand) -> bool:
-	if other == null:
-		return false
-	return (
-		buttons == other.buttons
-		and move.is_equal_approx(other.move)
-		and aim.is_equal_approx(other.aim)
-		and is_equal_approx(reach, other.reach)
-	)
-
-
-## Clamps everything a hostile client could send out of range.
-##
-## Called on the server for every received command. A move vector of length 40 is not a
-## crash, it is a player moving forty times as fast as everyone else — the single most
-## common cheat in a game where movement is client-driven, and the one thing a server
-## that trusts its clients cannot detect afterwards.
-func sanitise(max_reach: float = 1000.0) -> void:
-	if is_nan(move.x) or is_nan(move.y):
-		move = Vector2.ZERO
-	elif move.length_squared() > 1.0:
-		move = move.normalized()
-
-	if is_nan(aim.x) or is_nan(aim.y):
-		aim = Vector2.ZERO
-	elif aim.length_squared() > 0.000001:
-		aim = aim.normalized()
-	else:
-		aim = Vector2.ZERO
-
-	reach = 0.0 if is_nan(reach) else clampf(reach, 0.0, max_reach)
-	buttons &= (1 << BUTTON_BITS) - 1
 
 
 ## Writes to a [code]GSNetWriter[/code].
