@@ -1,6 +1,6 @@
 [![2D - GameSpice addon](https://raw.githubusercontent.com/gamespice-platform/2d/main/docs/banner.png)](https://moddingcommunity.com/a/28-gs-2d)
 
-Deterministic 2D movement and world code for Godot 4, for games seen from above. It is the 2D counterpart of [GameSpice Player Controller](https://github.com/gamespice-platform/player-controller) and part of the [GameSpice](https://github.com/gamespice-platform) family. It needs [GameSpice Core](https://github.com/gamespice-platform/core) and nothing else.
+Deterministic 2D movement and world code for Godot 4.7+, for games seen from above. It is the 2D counterpart of [GameSpice Player Controller](https://github.com/gamespice-platform/player-controller) and part of the [GameSpice](https://github.com/gamespice-platform) family. It needs [GameSpice Core](https://github.com/gamespice-platform/core) and nothing else.
 
 This is a GameSpice addon, MIT licensed and built with Claude Code. Its headless self-test (`res://examples/gs_2d_selftest.tscn`) runs offline. The code is in use: the games in [Zee's Games](https://zeesgames.com) are built on the GameSpice addons and run on live servers, and this is the 2D movement under one of them.
 
