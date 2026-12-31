@@ -1,5 +1,5 @@
 class_name GS2DScatter
-extends RefCounted
+extends GSSim2DScatter
 
 ## Thousands of little things spread over a world, placed and replaced
 ## deterministically.
@@ -64,35 +64,6 @@ static func over(rect: Rect2, count: int, world_seed: int = 1) -> GS2DScatter:
 	return scatter
 
 
-## The position of slot [param index]. A pure function of the seed and the index.
-func position_of(index: int) -> Vector2:
-	var h := _hash(seed_value, index)
-	var inner := Rect2(
-		bounds.position + Vector2(margin, margin),
-		Vector2(
-			maxf(1.0, bounds.size.x - margin * 2.0),
-			maxf(1.0, bounds.size.y - margin * 2.0)
-		)
-	)
-
-	return Vector2(
-		inner.position.x + _unit(h) * inner.size.x,
-		inner.position.y + _unit(_hash(h, index + 1)) * inner.size.y,
-	)
-
-
-## A value in [0, 1) associated with a slot, for a game that wants variety.
-##
-## What a pellet's colour or a crate's contents come from. Deterministic, so two peers
-## agree without it being sent.
-func variant_of(index: int) -> float:
-	return _unit(_hash(seed_value + 0x5EED, index))
-
-
-func alive_count() -> int:
-	return _alive.size()
-
-
 ## The live indices, ascending. Cached until the live set changes, so it is cheap to call every
 ## frame; the returned array is a copy, so a caller may keep or change it. A caller that only
 ## reads should use [method alive_indices_view].
@@ -109,25 +80,6 @@ func alive_indices_view() -> Array[int]:
 		_sorted.sort()
 		_sorted_dirty = false
 	return _sorted
-
-
-func is_alive(index: int) -> bool:
-	return _alive.has(index)
-
-
-## Marks a slot taken. Returns false if it was already gone.
-##
-## Returning false rather than silently succeeding is what lets a server tell a real
-## pickup from a duplicate claim — two clients both reporting they ate the same pellet
-## is normal at any latency, and one of them has to lose.
-func take(index: int) -> bool:
-	if not _alive.has(index):
-		return false
-
-	_alive.erase(index)
-	_sorted_dirty = true
-	_taken += 1
-	return true
 
 
 ## Places up to [member refill_budget] new slots. Returns the indices placed.
@@ -153,29 +105,6 @@ func refill() -> Array[int]:
 		out.append(index)
 
 	return out
-
-
-## Marks one specific slot alive, without allocating a new index.
-##
-## [b]What a peer mirroring an authority's field does.[/b] [method refill] is the
-## authority's path: it hands out the next index and returns it so the caller can tell
-## everybody which slots appeared. A receiving peer already has the index and has to
-## adopt exactly that one — allocating its own would give the same pellet two different
-## names on two machines, and the eaten signal would then name a slot the other side has
-## never heard of.
-##
-## The counter is advanced past an adopted index so that a peer which later becomes the
-## authority — a listen server, a host migration — cannot reissue an index that is
-## already in use.
-func adopt(index: int) -> bool:
-	if index < 0 or _alive.has(index):
-		return false
-
-	_alive[index] = true
-	_sorted_dirty = true
-	_placed += 1
-	_next_index = maxi(_next_index, index + 1)
-	return true
 
 
 ## Fills the field completely, ignoring the budget. What a round start does.
