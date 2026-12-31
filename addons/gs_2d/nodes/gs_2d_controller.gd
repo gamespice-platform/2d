@@ -1,6 +1,6 @@
 @tool
 class_name GS2DController
-extends Node2D
+extends GSSim2DControllerNode
 
 ## Drives one 2D entity: samples, simulates, publishes.
 ##
@@ -166,12 +166,6 @@ func attach(p_arena: GS2DArena, id: int) -> void:
 
 
 # --- Simulation ------------------------------------------------------------
-
-func _physics_process(delta: float) -> void:
-	if Engine.is_editor_hint() or not _started:
-		return
-	_sim.controller_step(self, delta)  # perf-lint: allow dynamic_call a native class reached by name
-
 
 ## Simulates one tick. The whole of the simulation for this entity.
 func simulate_tick(tick: int, delta: float) -> void:
