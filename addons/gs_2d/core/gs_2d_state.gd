@@ -65,6 +65,7 @@ func speed() -> float:
 	return velocity.length()
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func copy_from(other: GS2DState) -> void:
 	position = other.position
 	velocity = other.velocity
