@@ -55,6 +55,7 @@ func has(id: int) -> bool:
 	return _sim.has(id)  # perf-lint: allow dynamic_call a native class reached by name
 
 
+# hot-script: hook asked only for a subclass that overrides it. Per-tick work here: WRITE IT IN RUST.
 func position_of(id: int) -> Vector2:
 	return _sim.position_of(id)  # perf-lint: allow dynamic_call a native class reached by name
 
