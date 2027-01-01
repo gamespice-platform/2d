@@ -30,7 +30,6 @@ class EagerCommand:
 	extends GS2DCommand
 
 	@warning_ignore("native_method_override")
-	@warning_ignore("native_method_override")
 	func is_pressed(button: int) -> bool:
 		return button == BUTTON_BOOST or super(button)
 
