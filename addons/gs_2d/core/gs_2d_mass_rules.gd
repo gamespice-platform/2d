@@ -122,6 +122,7 @@ func speed_scale(mass: float) -> float:
 ## Both halves in one call, because a game that checks the ratio in one place and the
 ## distance in another eventually checks only one of them — and the one usually
 ## forgotten is the distance, which is an eat at any range.
+# hot-script: hook the native 2D step does this itself; the script is for a game that overrides or calls it directly. Per-tick work here: WRITE IT IN RUST.
 func can_eat(
 	eater_mass: float,
 	eater_radius: float,

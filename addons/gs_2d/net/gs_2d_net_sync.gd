@@ -149,6 +149,7 @@ static func pull(state: GS2DState, target: Object) -> void:
 ## as well would be a second copy of something already derivable, and the two would
 ## eventually disagree by a rounding error and put an entity's eat radius and its drawn
 ## radius in different places.
+# hot-script: hook the native 2D step does this itself; the script is for a game that overrides or calls it directly. Per-tick work here: WRITE IT IN RUST.
 static func push(
 	source: Object,
 	state: GS2DState,

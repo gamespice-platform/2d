@@ -35,6 +35,7 @@ class Hit extends RefCounted:
 ## Must be deterministic given the same arguments. A backend that consults a physics
 ## solver whose internal state depends on what ran before it cannot be, which is why
 ## [GS2DBodyPhysics] is documented as unsuitable for a predicted entity.
+# hot-script: hook the native 2D step does this itself; the script is for a game that overrides or calls it directly. Per-tick work here: WRITE IT IN RUST.
 func move(
 	_from: Vector2,
 	_motion: Vector2,

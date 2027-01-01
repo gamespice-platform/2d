@@ -81,6 +81,7 @@ func clear() -> void:
 ## Exact, not merely bucketed: the cells are a filter and the distance is then checked,
 ## so a caller does not have to. [param exclude] is skipped, which is almost always the
 ## querying entity itself.
+# hot-script: hook the native 2D step does this itself; the script is for a game that overrides or calls it directly. Per-tick work here: WRITE IT IN RUST.
 func query_circle(
 	centre: Vector2,
 	radius: float,
@@ -105,6 +106,7 @@ func query_rect(rect: Rect2, exclude: int = 0) -> Array[int]:
 ##
 ## The search radius is widened by the largest radius in the grid, because a large
 ## entity's centre can be outside the query and its edge inside it.
+# hot-script: hook the native 2D step does this itself; the script is for a game that overrides or calls it directly. Per-tick work here: WRITE IT IN RUST.
 func query_overlapping(
 	centre: Vector2,
 	radius: float,

@@ -33,6 +33,7 @@ static func with_tunables(p_tunables: GS2DTunables) -> GS2DMotor:
 ## Advances every state by one tick under the command at its index, as [method simulate] on each in order would.
 ##
 ## For a world that moves many bodies with the same tunables: one call into gs-sim rather than one per body.
+# hot-script: hook the native 2D step does this itself; the script is for a game that overrides or calls it directly. Per-tick work here: WRITE IT IN RUST.
 func simulate_all(
 	states: Array[GS2DState],
 	commands: Array[GS2DCommand],
@@ -46,6 +47,7 @@ func simulate_all(
 ##
 ## [param delta] is the fixed simulation step, not a frame time. A variable step makes
 ## the result depend on the frame rate, which two machines do not share.
+# hot-script: hook the native 2D step does this itself; the script is for a game that overrides or calls it directly. Per-tick work here: WRITE IT IN RUST.
 func simulate(
 	state: GS2DState,
 	command: GS2DCommand,
@@ -79,6 +81,7 @@ func wish_vector(command: GS2DCommand) -> Vector2:
 	return _sim.wish(self, command)  # perf-lint: allow dynamic_call a native class reached by name
 
 
+# hot-script: hook the native 2D step does this itself; the script is for a game that overrides or calls it directly. Per-tick work here: WRITE IT IN RUST.
 func _simulate_topdown(
 	state: GS2DState,
 	command: GS2DCommand,
@@ -87,6 +90,7 @@ func _simulate_topdown(
 	_sim.drive(self, 0, state, command, delta)  # perf-lint: allow dynamic_call a native class reached by name
 
 
+# hot-script: hook the native 2D step does this itself; the script is for a game that overrides or calls it directly. Per-tick work here: WRITE IT IN RUST.
 func _simulate_thrust(
 	state: GS2DState,
 	command: GS2DCommand,
@@ -100,6 +104,7 @@ func _simulate_thrust(
 ## In the cell-eating games a cell is exactly as fast as its mass allows, immediately. Accelerating
 ## toward that makes a small cell feel sluggish in exactly the situation it is supposed
 ## to be nimble, and it makes a split feel like a slide.
+# hot-script: hook the native 2D step does this itself; the script is for a game that overrides or calls it directly. Per-tick work here: WRITE IT IN RUST.
 func _simulate_blob(
 	state: GS2DState,
 	command: GS2DCommand,
@@ -116,6 +121,7 @@ func _integrate(state: GS2DState, delta: float) -> void:
 	_sim.integrate(self, state, delta)  # perf-lint: allow dynamic_call a native class reached by name
 
 
+# hot-script: hook the native 2D step does this itself; the script is for a game that overrides or calls it directly. Per-tick work here: WRITE IT IN RUST.
 func _apply_facing(
 	state: GS2DState,
 	command: GS2DCommand,
